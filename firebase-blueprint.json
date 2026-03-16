@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "System user with specific role and profile details",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin", "advisor", "student"] },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "carnet": { "type": "string" },
+        "dui": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "phone": { "type": "string" },
+        "faculty": { "type": "string" },
+        "career": { "type": "string" },
+        "titles": { "type": "string" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Topic": {
+      "title": "Topic",
+      "description": "Graduation topic submitted by a student",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "advisorId": { "type": "string" },
+        "advisorName": { "type": "string" },
+        "faculty": { "type": "string" },
+        "company": { "type": "string" },
+        "themeName": { "type": "string" },
+        "description": { "type": "string" },
+        "objective": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "graduationType": { "type": "string", "enum": ["Investigación", "Pasantía", "Proyecto"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "faculty", "themeName", "description", "objective", "status", "graduationType", "createdAt"]
+    },
+    "Document": {
+      "title": "Document",
+      "description": "Supporting document for a graduation topic",
+      "type": "object",
+      "properties": {
+        "topicId": { "type": "string" },
+        "name": { "type": "string" },
+        "url": { "type": "string" },
+        "type": { "type": "string" },
+        "uploadedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "comment": { "type": "string" }
+      },
+      "required": ["topicId", "name", "url", "uploadedBy", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Real-time notification for users",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "message", "type", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and roles"
+    },
+    "/topics/{topicId}": {
+      "schema": "Topic",
+      "description": "Graduation topics"
+    },
+    "/topics/{topicId}/documents/{documentId}": {
+      "schema": "Document",
+      "description": "Documents associated with a topic"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User notifications"
+    }
+  }
+}

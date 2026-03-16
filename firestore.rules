@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Fields: uid, email, role (admin, coordinator, advisor, student), displayName, photoURL
+    //
+    // Collection: topics
+    // Fields: studentId, studentName, advisorId, advisorName, faculty, company, themeName, description, objective, status, graduationType, createdAt, updatedAt
+    //
+    // Collection: topics/{topicId}/documents
+    // Fields: topicId, name, url, type, uploadedBy, createdAt, comment
+    //
+    // Collection: notifications
+    // Fields: userId, message, type, read, createdAt
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+        (request.auth.token.email == "charliecastell.cc@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isAdvisor() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'advisor';
+    }
+
+    function isStudent() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student';
+    }
+
+    function isCoordinator() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'coordinator';
+    }
+
+    function isFacultyCoordinator(faculty) {
+      return isCoordinator() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.faculty == faculty;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.uid is string && data.email is string &&
+             data.role in ['admin', 'coordinator', 'advisor', 'student'];
+    }
+
+    function isValidTopic(data) {
+      return data.keys().hasAll(['studentId', 'faculty', 'themeName', 'description', 'objective', 'status', 'graduationType', 'createdAt']) &&
+             data.studentId is string && data.faculty is string &&
+             data.themeName is string && data.themeName.size() < 200 &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.graduationType in ['Investigación', 'Pasantía', 'Proyecto'];
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() || (isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && 
+                    (request.resource.data.role == 'student'));
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    match /topics/{topicId} {
+      allow read: if isAuthenticated() && (isAdmin() || isAdvisor() || isCoordinator() || resource.data.studentId == request.auth.uid);
+      allow create: if isStudent() && isValidTopic(request.resource.data) && request.resource.data.studentId == request.auth.uid;
+      allow update: if isAuthenticated() && (
+        isAdmin() || 
+        isFacultyCoordinator(resource.data.faculty) ||
+        (isAdvisor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'advisorId', 'advisorName'])) ||
+        (resource.data.studentId == request.auth.uid && resource.data.status == 'pending' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['faculty', 'company', 'themeName', 'description', 'objective', 'graduationType', 'updatedAt']))
+      );
+      allow delete: if isAdmin();
+
+      match /documents/{docId} {
+        allow read: if isAuthenticated() && (isAdmin() || isAdvisor() || isCoordinator() || get(/databases/$(database)/documents/topics/$(topicId)).data.studentId == request.auth.uid);
+        allow create: if isAuthenticated() && (isAdvisor() || get(/databases/$(database)/documents/topics/$(topicId)).data.studentId == request.auth.uid);
+        allow update: if isAuthenticated() && (isAdmin() || isAdvisor() || isCoordinator() || get(/databases/$(database)/documents/topics/$(topicId)).data.studentId == request.auth.uid);
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /notifications/{notifId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+    }
+  }
+}

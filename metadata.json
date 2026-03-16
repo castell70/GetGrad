@@ -1,0 +1,5 @@
+{
+  "name": "GetGrad - Gestión de Trabajos de Graduación",
+  "description": "Plataforma para el control y seguimiento de trabajos de graduación universitarios con roles de administrador, asesor y estudiante.",
+  "requestFramePermissions": []
+}
